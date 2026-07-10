@@ -129,7 +129,11 @@ namespace Moths.Collections
                     {
                         if (i == listProperty.arraySize - 2 && j == listProperty.arraySize - 1)
                         {
-                            nextElementKey.boxedValue = default;
+                            try
+                            {
+                                nextElementKey.boxedValue = default;
+                            }
+                            catch { }
                         }
                         else
                         {
