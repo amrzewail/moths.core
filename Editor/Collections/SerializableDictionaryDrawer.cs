@@ -25,6 +25,13 @@ namespace Moths.Collections
             Rect keyRect = new Rect(position.x, position.y, halfWidth - 5, keyHeight);
             Rect valueRect = new Rect(position.x + halfWidth + 5, position.y, halfWidth - 5, valueHeight);
 
+            bool duplicate = IsDuplicateKey(keyProp);
+            if (duplicate)
+            {
+                Rect iconRect = new Rect(keyRect.xMax - 18, keyRect.y, 18, 18);
+                GUI.Label(iconRect, EditorGUIUtility.IconContent("console.warnicon"));
+            }
+
             // Draw the fields without labels
             EditorGUI.PropertyField(keyRect, keyProp, GUIContent.none, true);
 
@@ -40,6 +47,39 @@ namespace Moths.Collections
             {
                 EditorGUI.PropertyField(valueRect, valueProp, GUIContent.none, true);
             }
+        }
+
+        private bool IsDuplicateKey(SerializedProperty keyProp)
+        {
+            SerializedProperty pairs = keyProp.serializedObject.FindProperty(
+                keyProp.propertyPath.Substring(0, keyProp.propertyPath.IndexOf("._pairs")) + "._pairs");
+
+            object current = keyProp.boxedValue;
+
+            int currentIndex = GetIndex(keyProp.propertyPath);
+
+            for (int i = 0; i < pairs.arraySize; i++)
+            {
+                if (i == currentIndex)
+                    continue;
+
+                var other = pairs.GetArrayElementAtIndex(i).FindPropertyRelative("key").boxedValue;
+
+                if (current == null && other == null)
+                    return true;
+
+                if (current != null && current.Equals(other))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private int GetIndex(string propertyPath)
+        {
+            int start = propertyPath.LastIndexOf('[') + 1;
+            int end = propertyPath.LastIndexOf(']');
+            return int.Parse(propertyPath.Substring(start, end - start));
         }
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
@@ -109,41 +149,9 @@ namespace Moths.Collections
         {
             EditorGUI.BeginProperty(position, label, property);
 
-            position.width -= 2;
-
             SerializedProperty listProperty = property.FindPropertyRelative("_pairs");
 
-            for (int i = 0; i < listProperty.arraySize; i++)
-            {
-                var currElementKey = listProperty.GetArrayElementAtIndex(i).FindPropertyRelative("key");
-
-                for (int j = listProperty.arraySize - 1; j > i; j--)
-                {
-                    var nextElementKey = listProperty.GetArrayElementAtIndex(j).FindPropertyRelative("key");
-
-                    if (currElementKey.boxedValue == null && nextElementKey.boxedValue == null)
-                    {
-                        listProperty.DeleteArrayElementAtIndex(j);
-                    } 
-                    else if (currElementKey.boxedValue.Equals(nextElementKey.boxedValue))
-                    {
-                        if (i == listProperty.arraySize - 2 && j == listProperty.arraySize - 1)
-                        {
-                            try
-                            {
-                                nextElementKey.boxedValue = default;
-                            }
-                            catch { }
-                        }
-                        else
-                        {
-                            listProperty.DeleteArrayElementAtIndex(j);
-                        }
-                    }
-                }
-            }
-
-            EditorGUI.PropertyField(new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight), listProperty, label, true);
+            EditorGUI.PropertyField(position, listProperty, label, true);
 
             EditorGUI.EndProperty();
         }
