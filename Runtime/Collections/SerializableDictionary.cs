@@ -23,10 +23,19 @@ namespace Moths.Collections
     public class SerializableDictionary<TKey, TValue>
     {
         [System.Serializable]
-        public struct KeyValuePair : IEquatable<KeyValuePair>
+        public class KeyValuePair : IEquatable<KeyValuePair>
         {
             public TKey key;
             public TValue value;
+
+            public TKey Key { get => key; set => key = value; }
+            public TValue Value { get => value; set => this.value = value; }
+
+            public KeyValuePair(TKey key, TValue value)
+            {
+                this.key = key;
+                this.value = value;
+            }
 
             public override int GetHashCode()
             {
@@ -46,46 +55,37 @@ namespace Moths.Collections
 
         [SerializeField] List<KeyValuePair> _pairs;
 
-        private Dictionary<TKey, TValue> _dictionary = new();
+        private Dictionary<TKey, KeyValuePair> _dictionary = new();
 
         public TValue this[TKey key]
         {
             get
             {
                 SyncDictionaryWithPairs(); 
-                return _dictionary[key];
+                return _dictionary[key].value;
             }
             set
             {
-                if (!Application.isPlaying)
+                if (!_dictionary.ContainsKey(key))
                 {
-                    if (_pairs == null) _pairs = new();
-                    var hashSet = _pairs.ToHashSet();
-                    var pair = new KeyValuePair
-                    {
-                        key = key,
-                        value = value,
-                    };
-                    if (hashSet.Contains(pair)) hashSet.Remove(pair);
-                    hashSet.Add(pair);
-                    _pairs = hashSet.ToList();
-                    SyncDictionaryWithPairs();
+                    var pair = new KeyValuePair(key, value);
+                    _pairs.Add(pair);
+                    _dictionary[key] = pair;
                     return;
                 }
                 SyncDictionaryWithPairs();
-                _dictionary[key] = value;
+                _dictionary[key].value = value;
             }
         }
 
         public void Remove(TKey key)
         {
-            if (!Application.isPlaying)
+            SyncDictionaryWithPairs();
+            if (_dictionary.TryGetValue(key, out var pair))
             {
-                _pairs.Remove(new() { key = key });
-                _dictionary.Clear();
-                return;
+                _pairs.Remove(pair);
+                _dictionary.Remove(key);
             }
-            _dictionary.Remove(key);
         }
 
         public void Clear()
@@ -105,13 +105,20 @@ namespace Moths.Collections
         public bool TryGetValue(TKey key, out TValue value)
         {
             SyncDictionaryWithPairs();
-            return _dictionary.TryGetValue(key, out value);
+            value = default;
+            if (_dictionary.TryGetValue(key, out KeyValuePair pair))
+            {
+                value = pair.value;
+                return true;
+            }
+            return false;
         }
 
+        [Obsolete]
         public void UpdatePairsForSerialization()
         {
-            _pairs.Clear();
-            foreach (var pair in _dictionary) _pairs.Add(new() { key = pair.Key, value = pair.Value });
+            //_pairs.Clear();
+            //foreach (var pair in _dictionary) _pairs.Add(new() { key = pair.Key, value = pair });
         }
 
         public void SyncDictionaryWithPairs(bool forceSync = false)
@@ -127,7 +134,7 @@ namespace Moths.Collections
 
             if (forceSync) _dictionary.Clear();
 
-            foreach (var pair in _pairs) _dictionary[pair.key] = pair.value;
+            foreach (var pair in _pairs) _dictionary[pair.key] = pair;
         }
 
 
@@ -142,9 +149,9 @@ namespace Moths.Collections
 
         public struct Enumerator : IEnumerator<KeyValuePair>
         {
-            private Dictionary<TKey, TValue>.Enumerator _enumerator;
+            private Dictionary<TKey, KeyValuePair>.Enumerator _enumerator;
 
-            internal Enumerator(Dictionary<TKey, TValue> dictionary)
+            internal Enumerator(Dictionary<TKey, KeyValuePair> dictionary)
             {
                 _enumerator = dictionary.GetEnumerator();
             }
@@ -155,7 +162,7 @@ namespace Moths.Collections
                 get
                 {
                     var current = _enumerator.Current;
-                    return new KeyValuePair { key = current.Key, value = current.Value };
+                    return current.Value;
                 }
             }
 
