@@ -16,11 +16,14 @@ namespace Moths.Serialization
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
         {
+            CheckAndFixDuplicateReference(property);
             return EditorGUI.GetPropertyHeight(property.FindPropertyRelative("_object"), true);
         }
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
+            CheckAndFixDuplicateReference(property);
+
             if (_interfaceType == null) BuildTypes(property);
 
             EditorGUI.BeginChangeCheck();
@@ -30,6 +33,116 @@ namespace Moths.Serialization
             if (EditorGUI.EndChangeCheck())
             {
                 property.serializedObject.ApplyModifiedProperties();
+            }
+        }
+
+        private void CheckAndFixDuplicateReference(SerializedProperty property)
+        {
+            SerializedProperty objectProp = property.FindPropertyRelative("_object");
+            if (objectProp == null || objectProp.managedReferenceValue == null) return;
+
+            string path = property.propertyPath;
+            int lastIndex = path.LastIndexOf(".Array.data[");
+            if (lastIndex < 0) return;
+
+            string arrayPath = path.Substring(0, lastIndex);
+            SerializedProperty arrayProp = property.serializedObject.FindProperty(arrayPath);
+            if (arrayProp == null || !arrayProp.isArray) return;
+
+            string indexStr = path.Substring(lastIndex + ".Array.data[".Length);
+            int closeBracket = indexStr.IndexOf(']');
+            if (closeBracket < 0) return;
+
+            if (!int.TryParse(indexStr.Substring(0, closeBracket), out int currentIndex)) return;
+
+            object currentVal = objectProp.managedReferenceValue;
+
+            for (int i = 0; i < currentIndex; i++)
+            {
+                SerializedProperty elementProp = arrayProp.GetArrayElementAtIndex(i);
+                SerializedProperty elementObjProp = elementProp.FindPropertyRelative("_object");
+                if (elementObjProp != null && elementObjProp.managedReferenceValue != null)
+                {
+                    bool isDuplicate = ReferenceEquals(currentVal, elementObjProp.managedReferenceValue) ||
+                                       (objectProp.managedReferenceId != -2L && objectProp.managedReferenceId != 0L && objectProp.managedReferenceId == elementObjProp.managedReferenceId);
+
+                    if (isDuplicate)
+                    {
+                        object cloned = DuplicateObject(currentVal);
+                        objectProp.managedReferenceValue = cloned;
+                        property.serializedObject.ApplyModifiedProperties();
+                        property.serializedObject.Update();
+                        break;
+                    }
+                }
+            }
+        }
+
+        private static object DuplicateObject(object source, HashSet<object> visited = null)
+        {
+            if (source == null) return null;
+            visited ??= new HashSet<object>();
+            if (visited.Contains(source)) return source;
+            visited.Add(source);
+
+            Type type = source.GetType();
+            try
+            {
+                object newInstance = null;
+                try
+                {
+                    newInstance = Activator.CreateInstance(type, true);
+                }
+                catch
+                {
+                    newInstance = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(type);
+                }
+
+                if (newInstance != null)
+                {
+                    string json = JsonUtility.ToJson(source);
+                    if (!string.IsNullOrEmpty(json) && json != "{}")
+                    {
+                        JsonUtility.FromJsonOverwrite(json, newInstance);
+                    }
+
+                    CopySerializeReferenceFields(source, newInstance, type, visited);
+                }
+                return newInstance;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void CopySerializeReferenceFields(object source, object target, Type type, HashSet<object> visited)
+        {
+            if (source == null || target == null || type == null) return;
+
+            FieldInfo[] fields = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            foreach (var field in fields)
+            {
+                if (Attribute.IsDefined(field, typeof(SerializeReference)))
+                {
+                    object val = field.GetValue(source);
+                    if (val != null)
+                    {
+                        field.SetValue(target, DuplicateObject(val, visited));
+                    }
+                }
+                else if (!field.FieldType.IsPrimitive && !field.FieldType.IsEnum && field.FieldType.IsValueType)
+                {
+                    object structSource = field.GetValue(source);
+                    object structTarget = field.GetValue(target);
+                    CopySerializeReferenceFields(structSource, structTarget, field.FieldType, visited);
+                    field.SetValue(target, structTarget);
+                }
+            }
+
+            if (type.BaseType != null && type.BaseType != typeof(object))
+            {
+                CopySerializeReferenceFields(source, target, type.BaseType, visited);
             }
         }
 
