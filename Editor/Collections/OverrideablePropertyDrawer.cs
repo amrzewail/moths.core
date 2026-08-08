@@ -1,6 +1,5 @@
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 namespace Moths.Collections
 {
@@ -10,7 +9,10 @@ namespace Moths.Collections
         private const float ToggleWidth = 18f;
         private const float Spacing = 2f;
 
-        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        public override void OnGUI(
+            Rect position,
+            SerializedProperty property,
+            GUIContent label)
         {
             EditorGUI.BeginProperty(position, label, property);
 
@@ -18,32 +20,76 @@ namespace Moths.Collections
             var @override = property.FindPropertyRelative("_override");
             var value = property.FindPropertyRelative("_value");
 
-            Rect valueRect = new Rect(position.x, position.y, position.width - ToggleWidth - Spacing, position.height);
-            EditorGUI.PropertyField(valueRect, isOverriden.boolValue ? @override : value, new GUIContent(label + (isOverriden.boolValue ? " (Overriden)" : "")), true);
+            // Draw prefix and get remaining rect
+            var newPosition = EditorGUI.PrefixLabel(position, new GUIContent(label + (isOverriden.boolValue ? " (Overriden)" : "")));
 
-            Rect toggleRect = new(position.x + position.width - ToggleWidth - 11, position.y, ToggleWidth, position.height);
+            int indentLevel = EditorGUI.indentLevel;
+
+            EditorGUI.indentLevel -= indentLevel;
+
+            Rect toggleRect = new Rect(
+                position.xMax - ToggleWidth,
+                position.y,
+                ToggleWidth,
+                EditorGUIUtility.singleLineHeight
+            );
+
+            Rect valueRect = new Rect(
+                newPosition.x,
+                newPosition.y,
+                newPosition.width - ToggleWidth - Spacing,
+                newPosition.height
+            );
 
             EditorGUI.BeginChangeCheck();
             EditorGUI.showMixedValue = isOverriden.hasMultipleDifferentValues;
-            bool newIsOverriden = EditorGUI.Toggle(toggleRect, GUIContent.none, isOverriden.boolValue);
+
+            bool newIsOverriden = EditorGUI.Toggle(
+                toggleRect,
+                GUIContent.none,
+                isOverriden.boolValue
+            );
+
             if (EditorGUI.EndChangeCheck())
             {
                 isOverriden.boolValue = newIsOverriden;
             }
+
             EditorGUI.showMixedValue = false;
+
+            var propertyToDraw = isOverriden.boolValue
+                ? @override
+                : value;
+
+            if (propertyToDraw.isExpanded)
+            {
+                EditorGUI.indentLevel = indentLevel;
+                valueRect = position;
+            }
+
+            EditorGUI.PropertyField(
+                valueRect,
+                propertyToDraw,
+                GUIContent.none,
+                true
+            );
+
+            EditorGUI.indentLevel = indentLevel;
 
             EditorGUI.EndProperty();
         }
 
-        public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
+        public override float GetPropertyHeight(
+            SerializedProperty property,
+            GUIContent label)
         {
             var isOverriden = property.FindPropertyRelative("_isOverriden");
-            var valueProp = property.FindPropertyRelative("_value");
-            var overrideProp = property.FindPropertyRelative("_override");
+            var value = property.FindPropertyRelative("_value");
+            var @override = property.FindPropertyRelative("_override");
 
             return EditorGUI.GetPropertyHeight(
-                isOverriden.boolValue ? overrideProp : valueProp,
-                label,
+                isOverriden.boolValue ? @override : value,
+                GUIContent.none,
                 true
             );
         }

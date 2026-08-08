@@ -6,9 +6,6 @@ namespace Moths.Collections
     [CustomPropertyDrawer(typeof(OptionalProperty<>), true)]
     public class OptionalPropertyDrawer : PropertyDrawer
     {
-        private const float ToggleWidth = 18f;
-        private const float Spacing = 2f;
-
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             EditorGUI.BeginProperty(position, label, property);
@@ -17,17 +14,21 @@ namespace Moths.Collections
             var value = property.FindPropertyRelative("_value");
 
             // Draw prefix and get remaining rect
-            position = EditorGUI.PrefixLabel(position, label);
+            var newPosition = EditorGUI.PrefixLabel(position, label);
+
+            int indentLevel = EditorGUI.indentLevel;
+
+            EditorGUI.indentLevel -= indentLevel;
 
             float toggleWidth = 18f;
             float spacing = 4f;
 
-            Rect toggleRect = new Rect(position.x, position.y, toggleWidth, position.height);
+            Rect toggleRect = new Rect(position.xMax - toggleWidth, position.y, toggleWidth, EditorGUIUtility.singleLineHeight);
             Rect valueRect = new Rect(
-                toggleRect.xMax + spacing,
-                position.y,
-                position.width - toggleWidth - spacing,
-                position.height
+                newPosition.x,
+                newPosition.y,
+                newPosition.width - toggleWidth - spacing,
+                newPosition.height
             );
 
             EditorGUI.BeginChangeCheck();
@@ -39,10 +40,18 @@ namespace Moths.Collections
             }
             EditorGUI.showMixedValue = false;
 
+            if (value.isExpanded)
+            {
+                EditorGUI.indentLevel = indentLevel;
+                valueRect = position;
+            }
+
             using (new EditorGUI.DisabledScope(!isEnabled.boolValue))
             {
-                EditorGUI.PropertyField(valueRect, value, GUIContent.none);
+                EditorGUI.PropertyField(valueRect, value, GUIContent.none, true);
             }
+
+            EditorGUI.indentLevel = indentLevel;
 
             EditorGUI.EndProperty();
         }
@@ -52,7 +61,7 @@ namespace Moths.Collections
         {
             var isOverriden = property.FindPropertyRelative("_isEnabled");
             var valueProp = property.FindPropertyRelative("_value");
-            return EditorGUI.GetPropertyHeight(valueProp, label, true);
+            return EditorGUI.GetPropertyHeight(valueProp, GUIContent.none, true);
         }
     }
 }
