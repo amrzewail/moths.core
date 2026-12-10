@@ -39,10 +39,10 @@ namespace Moths.ScriptableObjects.Browser
             wnd.Show();
         }
 
-        TreeViewState rootViewState;
+        TreeViewState<int> rootViewState;
         RootFolderTreeView rootTreeView;
 
-        TreeViewState treeViewState;
+        TreeViewState<int> treeViewState;
         SOAssetTreeView treeView;
 
         SearchField searchField;
@@ -64,8 +64,8 @@ namespace Moths.ScriptableObjects.Browser
             var rootTreeViewStateJson = EditorUserSettings.GetConfigValue("Moths/ScriptableObjectBrowser/rootViewState");
             rootPath = EditorUserSettings.GetConfigValue("Moths/ScriptableObjectBrowser/rootPath");
             
-            treeViewState = string.IsNullOrEmpty(treeViewStateJson) ? new TreeViewState() : JsonUtility.FromJson<TreeViewState>(treeViewStateJson);
-            rootViewState = string.IsNullOrEmpty(rootTreeViewStateJson) ? new TreeViewState() : JsonUtility.FromJson<TreeViewState>(rootTreeViewStateJson);
+            treeViewState = string.IsNullOrEmpty(treeViewStateJson) ? new TreeViewState<int>() : JsonUtility.FromJson<TreeViewState<int>>(treeViewStateJson);
+            rootViewState = string.IsNullOrEmpty(rootTreeViewStateJson) ? new TreeViewState<int>() : JsonUtility.FromJson<TreeViewState<int>>(rootTreeViewStateJson);
 
             treeView = new SOAssetTreeView(this, treeViewState, ObjectEditorUtility.Types.ToArray());
             treeView.searchString = "";
@@ -228,11 +228,11 @@ namespace Moths.ScriptableObjects.Browser
             rootTreeView.Reload();
         }
 
-        internal static string GetItemPath(string rootPath, TreeViewItem item)
+        internal static string GetItemPath(string rootPath, TreeViewItem<int> item)
         {
             List<string> parts = new List<string>();
 
-            TreeViewItem current = item;
+            TreeViewItem<int> current = item;
             while (current != null && current.depth >= 0) // skip root (-1 depth)
             {
                 parts.Add(current.displayName);
@@ -295,7 +295,7 @@ namespace Moths.ScriptableObjects.Browser
 
     }
 
-    class FolderItem : TreeViewItem
+    class FolderItem : TreeViewItem<int>
     {
         public FolderItem() : base() { }
     }

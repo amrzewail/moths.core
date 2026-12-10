@@ -28,7 +28,7 @@ namespace Moths.Editor.Collections
 
             Unique target = (Unique)property.boxedValue;
 
-            int hashCode = HashCode.Combine(property.propertyPath, property.serializedObject.targetObject.GetInstanceID());
+            int hashCode = HashCode.Combine(property.propertyPath, property.serializedObject.targetObject.GetEntityId());
 
             if (!_uniques.ContainsKey(target)) _uniques[target] = new HashSet<int>();
 

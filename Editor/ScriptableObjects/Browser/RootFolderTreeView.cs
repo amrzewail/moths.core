@@ -6,7 +6,7 @@ using System.IO;
 
 namespace Moths.ScriptableObjects.Browser
 {
-    class RootFolderTreeView : TreeView
+    class RootFolderTreeView : TreeView<int>
     {
         private ScriptableObjectBrowser _browser;
 
@@ -18,19 +18,19 @@ namespace Moths.ScriptableObjects.Browser
 
         private Dictionary<string, int> IdLookup = new Dictionary<string, int>();
 
-        public RootFolderTreeView(ScriptableObjectBrowser browser, TreeViewState state) : base(state)
+        public RootFolderTreeView(ScriptableObjectBrowser browser, TreeViewState<int> state) : base(state)
         {
             _browser = browser;
         }
 
-        protected override TreeViewItem BuildRoot()
+        protected override TreeViewItem<int> BuildRoot()
         {
             IdLookup.Clear();
 
             string rootPath = "Assets/" + this.rootPath;
             rootPath = rootPath.TrimEnd('/') + '/';
 
-            var root = new TreeViewItem { id = 0, depth = -1, displayName = "Root" };
+            var root = new TreeViewItem<int> { id = 0, depth = -1, displayName = "Root" };
 
             string[] guids = AssetDatabase.FindAssets("t:ScriptableObject t:AnimatorController", new[] { "Assets" });
 
@@ -82,13 +82,13 @@ namespace Moths.ScriptableObjects.Browser
             }
 
             if (!root.hasChildren)
-                root.AddChild(new TreeViewItem { id = ++id, depth = 0, displayName = "No ScriptableObjects found" });
+                root.AddChild(new TreeViewItem<int> { id = ++id, depth = 0, displayName = "No ScriptableObjects found" });
 
             SetupDepthsFromParentsAndChildren(root);
             return root;
         }
 
-        protected override bool CanMultiSelect(TreeViewItem item)
+        protected override bool CanMultiSelect(TreeViewItem<int> item)
         {
             return false;
         }

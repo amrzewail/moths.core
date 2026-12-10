@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace Moths.ScriptableObjects.Browser
 {
-    class SOAssetTreeView : TreeView
+    class SOAssetTreeView : TreeView<int>
     {
         private ScriptableObjectBrowser _browser;
 
@@ -22,18 +22,18 @@ namespace Moths.ScriptableObjects.Browser
 
         private Dictionary<string, List<SOItem>> IdLookup = new Dictionary<string, List<SOItem>>();
 
-        public SOAssetTreeView(ScriptableObjectBrowser browser, TreeViewState state, TypeEntry[] types) : base(state)
+        public SOAssetTreeView(ScriptableObjectBrowser browser, TreeViewState<int> state, TypeEntry[] types) : base(state)
         {
             _browser = browser;
             this.types = types;
         }
 
-        protected override TreeViewItem BuildRoot()
+        protected override TreeViewItem<int> BuildRoot()
         {
             string rootPath = "Assets/" + this.rootPath;
             rootPath = rootPath.TrimEnd('/') + '/';
 
-            var root = new TreeViewItem { id = 0, depth = -1, displayName = "Root" };
+            var root = new TreeViewItem<int> { id = 0, depth = -1, displayName = "Root" };
 
             string[] guids = AssetDatabase.FindAssets("t:ScriptableObject t:AnimatorController", new[] { "Assets" });
 
@@ -138,7 +138,7 @@ namespace Moths.ScriptableObjects.Browser
             }
 
             if (!root.hasChildren)
-                root.AddChild(new TreeViewItem { id = ++id, depth = 0, displayName = "No ScriptableObjects found" });
+                root.AddChild(new TreeViewItem<int> { id = ++id, depth = 0, displayName = "No ScriptableObjects found" });
 
             SetupDepthsFromParentsAndChildren(root);
             return root;

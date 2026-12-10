@@ -4,7 +4,7 @@ using UnityEditor.IMGUI.Controls;
 
 namespace Moths.ScriptableObjects.Browser
 {
-    class SOItem : TreeViewItem
+    class SOItem : TreeViewItem<int>
     {
         private Object _target;
 
